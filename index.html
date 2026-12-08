@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recherche d'entreprises</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F4F6FA; font-family: Inter, "Segoe UI", system-ui, sans-serif; color: #1F2937; font-size: 14px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+  .card { background: #fff; border: 1px solid #E2E6EE; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  h1 { margin: 0; font-size: 18px; }
+  h2 { margin: 0; font-size: 16px; }
+  label { font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px; }
+  .req { color: #B42318; }
+  input { width: 100%; height: 42px; border: 1px solid #C9D0DB; border-radius: 8px; padding: 0 12px; font: inherit; color: inherit; }
+  input:focus { outline: 2px solid #2F6FB3; outline-offset: 0; border-color: #2F6FB3; }
+  .row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+  .row .grow { flex: 999 1 360px; min-width: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .adv { border-top: 1px solid #E2E6EE; padding-top: 14px; }
+  .adv-title { font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 10px; }
+  .adv-title span { font-weight: 400; color: #5B6472; }
+  button { height: 42px; padding: 0 18px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; }
+  .btn-primary { background: #2F6FB3; color: #fff; border: none; }
+  .btn-primary:disabled { background: #8FA9C8; cursor: wait; }
+  .btn-secondary { background: #fff; color: #374151; border: 1px solid #C9D0DB; }
+  .btn-small { height: 34px; padding: 0 12px; font-weight: 500; font-size: 13px; background: #fff; border: 1px solid #C9D0DB; color: #374151; }
+  .btn-small:disabled { background: #F4F6FA; color: #9CA3AF; cursor: default; }
+  .msg { padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+  .msg.error { background: #FDECEC; color: #8A1C1C; }
+  .msg.info { background: #EEF3FA; color: #1F4F85; }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge { font-size: 12px; font-weight: 600; color: #1D5E3A; background: #E3F4EA; border-radius: 999px; padding: 4px 10px; }
+  .table-wrap { overflow-x: auto; border: 1px solid #E2E6EE; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; min-width: 720px; }
+  th { background: #F4F6FA; text-align: left; padding: 10px 14px; font-size: 12px; font-weight: 600; color: #4B5563; text-transform: uppercase; letter-spacing: .04em; }
+  td { padding: 12px 14px; border-top: 1px solid #E2E6EE; vertical-align: top; }
+  td.name { font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pager { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; color: #5B6472; font-size: 13px; }
+  .pager div { display: flex; gap: 8px; }
+  .hidden { display: none; }
+  .source { font-size: 12px; color: #5B6472; margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <form class="card" id="form" novalidate>
+    <h1>Rechercher une entreprise</h1>
+    <div class="row">
+      <div class="grow">
+        <label for="nom">Nom de l'entreprise, SIREN ou SIRET <span class="req">*</span></label>
+        <input id="nom" name="nom" type="text" autocomplete="off" placeholder="Ex : Pegase Expert">
+      </div>
+      <button type="submit" class="btn-primary" id="btnSearch">Rechercher</button>
+      <button type="button" class="btn-secondary" id="btnClear">Effacer</button>
+    </div>
+    <div class="adv">
+      <div class="adv-title">Recherche avancée <span>(facultatif)</span></div>
+      <div class="grid">
+        <div><label for="adresse">Adresse postale</label><input id="adresse" type="text" autocomplete="off" placeholder="Ex : 199 rue Colbert"></div>
+        <div><label for="cp">Code postal</label><input id="cp" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Ex : 59800"></div>
+        <div><label for="ville">Ville</label><input id="ville" type="text" autocomplete="off" placeholder="Ex : Lille"></div>
+      </div>
+    </div>
+    <div id="formMsg" class="msg error hidden" role="alert"></div>
+  </form>
+
+  <section class="card hidden" id="results" aria-live="polite">
+    <div class="head">
+      <h2 id="resultsTitle"></h2>
+      <span class="badge">Entreprises actives uniquement</span>
+    </div>
+    <div id="resultsMsg" class="msg info hidden"></div>
+    <div class="table-wrap" id="tableWrap">
+      <table>
+        <thead><tr><th>Raison sociale</th><th>SIREN</th><th>Adresse du siège</th><th>SIRET du siège</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="pager" id="pager">
+      <span id="pagerInfo"></span>
+      <div>
+        <button type="button" class="btn-small" id="btnPrev">Précédent</button>
+        <button type="button" class="btn-small" id="btnNext">Suivant</button>
+      </div>
+    </div>
+  </section>
+
+  <p class="source">Source : API Recherche d'entreprises (recherche-entreprises.api.gouv.fr) – données Sirene de l'INSEE.</p>
+</main>
+
+<script>
+(function () {
+  var API_URL = 'https://recherche-entreprises.api.gouv.fr/search';
+  var PER_PAGE = 25;
+  var state = { page: 1, totalPages: 0, lastQuery: null };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('form'), btnSearch = $('btnSearch');
+
+  function show(el, visible) { el.classList.toggle('hidden', !visible); }
+
+  function readForm() {
+    return {
+      nom: $('nom').value.trim(),
+      adresse: $('adresse').value.trim(),
+      cp: $('cp').value.trim(),
+      ville: $('ville').value.trim()
+    };
+  }
+
+  // Retourne un message d'erreur, ou null si la saisie est valide
+  function validate(f) {
+    if (f.nom.length < 3) return "Saisissez au moins 3 caractères dans le champ Nom, SIREN ou SIRET.";
+    if (f.cp && !/^\d{5}$/.test(f.cp)) return "Le code postal doit contenir exactement 5 chiffres.";
+    return null;
+  }
+
+  function buildUrl(f, page) {
+    var q = [f.nom, f.adresse, f.ville].filter(Boolean).join(' ');
+    var params = new URLSearchParams({
+      q: q,
+      etat_administratif: 'A',   // pas d'entreprises fermées
+      minimal: 'true',
+      include: 'siege',
+      per_page: String(PER_PAGE),
+      page: String(page)
+    });
+    if (f.cp) params.set('code_postal', f.cp); // ajouté seulement s'il est rempli (vide = erreur 400)
+    return API_URL + '?' + params.toString();
+  }
+
+  function cell(text, cls) {
+    var td = document.createElement('td');
+    if (cls) td.className = cls;
+    td.textContent = text || '—';
+    return td;
+  }
+
+  function render(data, f) {
+    var results = data.results || [];
+    var total = data.total_results || 0;
+    state.totalPages = data.total_pages || 0;
+
+    $('resultsTitle').textContent = 'Résultats de la recherche « ' + f.nom.toUpperCase() + ' » (' + total + ')';
+    var tbody = $('tbody');
+    tbody.innerHTML = '';
+    results.forEach(function (r) {
+      var s = r.siege || {};
+      var tr = document.createElement('tr');
+      tr.appendChild(cell(r.nom_complet, 'name'));
+      tr.appendChild(cell(r.siren, 'num'));
+      tr.appendChild(cell(s.adresse));
+      tr.appendChild(cell(s.siret, 'num'));
+      tbody.appendChild(tr);
+    });
+
+    var empty = results.length === 0;
+    show($('tableWrap'), !empty);
+    show($('pager'), !empty);
+    showResultsMsg(empty ? 'Aucune entreprise active ne correspond à cette recherche.' : null);
+
+    if (!empty) {
+      var from = (state.page - 1) * PER_PAGE + 1;
+      var to = from + results.length - 1;
+      $('pagerInfo').textContent = 'Résultats ' + from + ' à ' + to + ' sur ' + total;
+      $('btnPrev').disabled = state.page <= 1;
+      $('btnNext').disabled = state.page >= state.totalPages;
+    }
+    show($('results'), true);
+  }
+
+  function showFormMsg(text) { $('formMsg').textContent = text || ''; show($('formMsg'), !!text); }
+  function showResultsMsg(text) { $('resultsMsg').textContent = text || ''; show($('resultsMsg'), !!text); }
+
+  function search(f, page) {
+    state.page = page;
+    state.lastQuery = f;
+    btnSearch.disabled = true;
+    btnSearch.textContent = 'Recherche…';
+    showFormMsg(null);
+
+    fetch(buildUrl(f, page), { headers: { Accept: 'application/json' } })
+      .then(function (res) {
+        if (res.status === 429) throw new Error('Trop de recherches en peu de temps. Réessayez dans quelques secondes.');
+        if (!res.ok) {
+          return res.json().catch(function () { return {}; }).then(function (body) {
+            throw new Error(body.erreur || ('Erreur du service (code ' + res.status + ').'));
+          });
+        }
+        return res.json();
+      })
+      .then(function (data) { render(data, f); })
+      .catch(function (err) {
+        var msg = (err && err.message && err.message !== 'Failed to fetch')
+          ? err.message
+          : "Le service de recherche est injoignable. Vérifiez la connexion et réessayez.";
+        showFormMsg(msg);
+      })
+      .finally(function () {
+        btnSearch.disabled = false;
+        btnSearch.textContent = 'Rechercher';
+      });
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = readForm();
+    var err = validate(f);
+    if (err) { showFormMsg(err); return; }
+    search(f, 1);
+  });
+
+  $('btnClear').addEventListener('click', function () {
+    form.reset();
+    showFormMsg(null);
+    show($('results'), false);
+    state = { page: 1, totalPages: 0, lastQuery: null };
+    $('nom').focus();
+  });
+
+  $('btnPrev').addEventListener('click', function () {
+    if (state.lastQuery && state.page > 1) search(state.lastQuery, state.page - 1);
+  });
+  $('btnNext').addEventListener('click', function () {
+    if (state.lastQuery && state.page < state.totalPages) search(state.lastQuery, state.page + 1);
+  });
+
+  // Option : pré-remplir et lancer la recherche depuis l'URL (?nom=...&cp=...&ville=...&adresse=...)
+  var p = new URLSearchParams(window.location.search);
+  ['nom', 'adresse', 'cp', 'ville'].forEach(function (k) { if (p.get(k)) $(k).value = p.get(k); });
+  if (p.get('nom')) form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit'));
+})();
+</script>
+</body>
+</html>
