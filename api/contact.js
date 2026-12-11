@@ -8,7 +8,7 @@
 //   ALLOWED_ORIGINS  (facultatif)  origines autorisées en plus du site lui-même, séparées par des virgules
 
 const DEFAULT_FLEXIO_URL =
-  'https://pegase-expert-demo.flexio.io/customer/sync/pegase-expert-demo/rechercheEntreprises/contact';
+  'https://api.flexio.io/customer/sync/pegase-expert-demo/rechercheEntreprises/contact';
 const TIMEOUT_MS = 10000;
 
 function send(res, status, body) {
