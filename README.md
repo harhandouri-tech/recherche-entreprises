@@ -16,7 +16,7 @@ Variables d'environnement à définir dans Vercel (Settings > Environment Variab
 | Variable | Obligatoire | Rôle |
 | --- | --- | --- |
 | `FLEXIO_BEARER` | oui | Token de la connexion API Service « API_IN recherche entreprises ». Ne jamais le mettre dans le code. |
-| `FLEXIO_URL` | non | URL du point d'entrée Flexio (par défaut : `https://pegase-expert-demo.flexio.io/customer/sync/pegase-expert-demo/rechercheEntreprises/contact`). |
+| `FLEXIO_URL` | non | URL du point d'entrée Flexio (par défaut : `https://api.flexio.io/customer/sync/pegase-expert-demo/rechercheEntreprises/contact`). |
 | `ALLOWED_ORIGINS` | non | Origines autorisées en plus du site lui-même, séparées par des virgules. |
 
 ## Fichiers
