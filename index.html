@@ -448,11 +448,24 @@
     return null;
   }
 
-  // TODO : action du bouton Envoyer, à définir.
+  // Envoi vers le relais (api/contact.js, hébergé sur Vercel avec la page),
+  // qui enregistre les données dans la ressource Flexio "Contacts entreprises".
   // payload = { siren, nom, email, telephone }
+  var RELAY_URL = '/api/contact';
+
   function envoyer(payload) {
-    console.log('Envoyer', payload);
-    return Promise.resolve({ done: false });
+    return fetch(RELAY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        if (!res.ok || !body.ok) throw new Error(body.error || "L'enregistrement a échoué (code " + res.status + ').');
+        return { done: true };
+      });
+    }, function () {
+      throw new Error("Le service d'enregistrement est injoignable. Réessayez plus tard.");
+    });
   }
 
   $('dContact').addEventListener('submit', function (e) {
@@ -467,7 +480,7 @@
     btn.disabled = true;
     envoyer({ siren: currentCompany.siren, nom: currentCompany.nom_complet, email: email, telephone: tel })
       .then(function (res) {
-        showContactMsg(res && res.done ? 'Envoyé.' : "Saisie valide. L'action d'envoi n'est pas encore branchée.", 'info');
+        showContactMsg(res && res.done ? 'Enregistré dans Flexio.' : "Saisie valide. L'action d'envoi n'est pas encore branchée.", 'info');
       })
       .catch(function (e2) { showContactMsg(e2.message || "L'envoi a échoué.", 'error'); })
       .finally(function () { btn.disabled = false; });
