@@ -63,6 +63,7 @@
   .d-contact input[readonly]:focus { outline: none; }
   .ro-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
   .ro-grid .full { grid-column: 1 / -1; }
+  .ro-grid .cp-ville { display: grid; grid-template-columns: 140px 1fr; gap: 10px; }
   .ro-note { margin: 0; font-size: 12px; color: #5B6472; }
   .d-contact button { height: 40px; }
   .d-body { padding: 4px 20px 20px; }
@@ -141,6 +142,10 @@
       <div><label for="roSiren">SIREN</label><input id="roSiren" type="text" readonly></div>
       <div><label for="roSiret">SIRET du siège</label><input id="roSiret" type="text" readonly></div>
       <div class="full"><label for="roAdresse">Adresse du siège</label><input id="roAdresse" type="text" readonly></div>
+      <div class="full cp-ville">
+        <div><label for="roCp">Code postal</label><input id="roCp" type="text" readonly></div>
+        <div><label for="roVille">Ville</label><input id="roVille" type="text" readonly></div>
+      </div>
     </div>
     <p class="ro-note">Ces informations viennent du répertoire Sirene et ne sont pas modifiables.</p>
     <div class="fields">
@@ -513,6 +518,16 @@
       .finally(function () { btn.disabled = false; });
   });
 
+  // Adresse sans le code postal ni la ville (ils ont leurs propres champs).
+  // Même règle que dans api/contact.js.
+  function adresseVoie(s) {
+    var a = (s.adresse || '').trim();
+    if (!s.code_postal) return a;
+    var i = (' ' + a + ' ').lastIndexOf(' ' + s.code_postal + ' ');
+    return i < 0 ? a : a.slice(0, i).trim();
+  }
+  function villeSiege(s) { return s.libelle_commune || s.libelle_commune_etranger || ''; }
+
   function openDetail(row) {
     currentCompany = row;
     $('dContact').reset();
@@ -521,7 +536,9 @@
     $('roNom').value = row.nom_complet || '';
     $('roSiren').value = row.siren || '';
     $('roSiret').value = siege.siret || '';
-    $('roAdresse').value = siege.adresse || '';
+    $('roAdresse').value = adresseVoie(siege);
+    $('roCp').value = siege.code_postal || '';
+    $('roVille').value = villeSiege(siege);
     $('dTitle').textContent = row.nom_complet || 'Entreprise';
     $('dSub').textContent = 'SIREN ' + row.siren;
     $('dBody').innerHTML = '';
