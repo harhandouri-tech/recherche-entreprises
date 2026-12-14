@@ -116,6 +116,14 @@ async function fetchCompany(siren) {
   return company;
 }
 
+// Adresse sans le code postal ni la ville (envoyés à part). Même règle que dans index.html.
+function adresseVoie(s) {
+  const a = (s.adresse || '').trim();
+  if (!s.code_postal) return a;
+  const i = (' ' + a + ' ').lastIndexOf(' ' + s.code_postal + ' ');
+  return i < 0 ? a : a.slice(0, i).trim();
+}
+
 // Construit les paramètres envoyés à Flexio
 function buildFlexioParams(c, input) {
   const s = c.siege || {};
@@ -123,9 +131,9 @@ function buildFlexioParams(c, input) {
     siren: c.siren,
     siret: s.siret || '',
     nom: c.nom_complet || '',
-    adresse: s.adresse || '',
+    adresse: adresseVoie(s),
     code_postal: s.code_postal || '',
-    ville: s.libelle_commune || '',
+    ville: s.libelle_commune || s.libelle_commune_etranger || '',
     forme_juridique: clean(NATURES_JURIDIQUES[c.nature_juridique]) || c.nature_juridique || '',
     naf: c.activite_principale || '',
     activite: clean(CODES_NAF[c.activite_principale]),
