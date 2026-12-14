@@ -4,7 +4,8 @@ Page de recherche d'entreprises françaises, affichée dans Flexio via un widget
 
 - Données : API Recherche d'entreprises (https://recherche-entreprises.api.gouv.fr), sans clé. Seules les entreprises actives sont affichées.
 - Clic sur une ligne : popup de détail (identité, activité, siège, dirigeants, finances).
-- En haut de la popup : Email + Téléphone + bouton Envoyer, qui enregistre le contact dans la ressource Flexio « Contacts entreprises ».
+- En haut de la popup : nom, SIREN, SIRET et adresse en lecture seule, puis Interlocuteur + Email + Téléphone et le bouton Envoyer, qui enregistre la fiche dans une ressource Flexio. Le relais relit la fiche par SIREN : les données Sirene envoyées à Flexio ne peuvent pas être modifiées depuis la page.
+- Filtre code postal : 5 chiffres (code postal exact) ou 2 chiffres pour un département (ex : 29, 2A, 971).
 - Paramètres d'URL facultatifs : `?nom=...&cp=...&ville=...&adresse=...` pré-remplissent le formulaire et lancent la recherche.
 
 ## Hébergement
@@ -22,5 +23,5 @@ Variables d'environnement à définir dans Vercel (Settings > Environment Variab
 ## Fichiers
 
 - `index.html` : la page (HTML, CSS et JavaScript, sans dépendance).
-- `api/contact.js` : relais Vercel qui ajoute le token et appelle l'API Service de Flexio (scénario « Définir un service d'API simple », point d'entrée `contact`, paramètres `siren;nom;email;telephone`).
+- `api/contact.js` : relais Vercel qui ajoute le token et appelle l'API Service de Flexio (scénario « Définir un service d'API simple », point d'entrée `contact`, paramètres `siren;siret;nom;adresse;code_postal;ville;forme_juridique;naf;activite;date_creation;categorie;effectif;tva;interlocuteur;email;telephone`).
 - `natures-juridiques.json`, `codes-naf.json` : libellés des formes juridiques et des codes NAF, repris du projet [annuaire-entreprises-data-gouv-fr/search-api](https://github.com/annuaire-entreprises-data-gouv-fr/search-api) sous licence MIT (voir `LICENSE-libelles.txt`).

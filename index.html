@@ -59,6 +59,11 @@
   .d-contact .fields { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
   .d-contact .f { flex: 1 1 200px; min-width: 0; }
   .d-contact input { height: 40px; background: #fff; }
+  .d-contact input[readonly] { background: #EEF1F5; border-color: #E2E6EE; color: #374151; cursor: default; }
+  .d-contact input[readonly]:focus { outline: none; }
+  .ro-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+  .ro-grid .full { grid-column: 1 / -1; }
+  .ro-note { margin: 0; font-size: 12px; color: #5B6472; }
   .d-contact button { height: 40px; }
   .d-body { padding: 4px 20px 20px; }
   .d-section { padding-top: 16px; }
@@ -90,7 +95,7 @@
       <div class="adv-title">Recherche avancée <span>(facultatif)</span></div>
       <div class="grid">
         <div><label for="adresse">Adresse postale</label><input id="adresse" type="text" autocomplete="off" placeholder="Ex : 199 rue Colbert"></div>
-        <div><label for="cp">Code postal</label><input id="cp" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Ex : 59800"></div>
+        <div><label for="cp">Code postal ou département</label><input id="cp" type="text" maxlength="6" autocomplete="off" placeholder="Ex : 59800, ou 29 pour tout le département"></div>
         <div><label for="ville">Ville</label><input id="ville" type="text" autocomplete="off" placeholder="Ex : Lille"></div>
       </div>
     </div>
@@ -131,7 +136,18 @@
     <button type="button" class="d-close" id="dClose" aria-label="Fermer">×</button>
   </div>
   <form class="d-contact" id="dContact" novalidate>
+    <div class="ro-grid">
+      <div><label for="roNom">Raison sociale</label><input id="roNom" type="text" readonly></div>
+      <div><label for="roSiren">SIREN</label><input id="roSiren" type="text" readonly></div>
+      <div><label for="roSiret">SIRET du siège</label><input id="roSiret" type="text" readonly></div>
+      <div class="full"><label for="roAdresse">Adresse du siège</label><input id="roAdresse" type="text" readonly></div>
+    </div>
+    <p class="ro-note">Ces informations viennent du répertoire Sirene et ne sont pas modifiables.</p>
     <div class="fields">
+      <div class="f">
+        <label for="dInterlocuteur">Interlocuteur</label>
+        <input id="dInterlocuteur" type="text" autocomplete="off" maxlength="100" placeholder="Ex : Marie Dupont">
+      </div>
       <div class="f">
         <label for="dEmail">Email</label>
         <input id="dEmail" type="email" autocomplete="off" placeholder="Ex : contact@entreprise.fr">
@@ -199,15 +215,21 @@
     return {
       nom: $('nom').value.trim(),
       adresse: $('adresse').value.trim(),
-      cp: $('cp').value.trim(),
+      cp: $('cp').value.replace(/[\s*]/g, '').toUpperCase(),   // "29 *" -> "29"
       ville: $('ville').value.trim()
     };
   }
 
+  // Code postal complet (5 chiffres) ou numéro de département (01 à 95, 2A, 2B, 971 à 976)
+  var CP_REGEX = /^\d{5}$/;
+  var DEPT_REGEX = /^(0[1-9]|1\d|2[1-9]|[3-8]\d|9[0-5]|2A|2B|97[1-6])$/;
+
   // Retourne un message d'erreur, ou null si la saisie est valide
   function validate(f) {
     if (f.nom.length < 3) return "Saisissez au moins 3 caractères dans le champ Nom, SIREN ou SIRET.";
-    if (f.cp && !/^\d{5}$/.test(f.cp)) return "Le code postal doit contenir exactement 5 chiffres.";
+    if (f.cp && !CP_REGEX.test(f.cp) && !DEPT_REGEX.test(f.cp)) {
+      return 'Code postal : 5 chiffres (ex : 59800), ou 2 chiffres pour un département (ex : 29, 2A, 971).';
+    }
     return null;
   }
 
@@ -221,7 +243,9 @@
       per_page: String(PER_PAGE),
       page: String(page)
     });
-    if (f.cp) params.set('code_postal', f.cp); // ajouté seulement s'il est rempli (vide = erreur 400)
+    // ajoutés seulement s'ils sont remplis (une valeur vide donne une erreur 400)
+    if (CP_REGEX.test(f.cp)) params.set('code_postal', f.cp);
+    else if (DEPT_REGEX.test(f.cp)) params.set('departement', f.cp);
     return API_URL + '?' + params.toString();
   }
 
@@ -438,7 +462,8 @@
   }
 
   // Retourne un message d'erreur, ou null si la saisie est valide
-  function validateContact(email, tel) {
+  function validateContact(email, tel, interlocuteur) {
+    if (interlocuteur && interlocuteur.length > 100) return "Le nom de l'interlocuteur est trop long (100 caractères maximum).";
     if (!email && !tel) return 'Renseignez au moins un email ou un téléphone.';
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return "L'adresse email n'est pas valide.";
     if (tel) {
@@ -449,8 +474,9 @@
   }
 
   // Envoi vers le relais (api/contact.js, hébergé sur Vercel avec la page),
-  // qui enregistre les données dans la ressource Flexio "Contacts entreprises".
-  // payload = { siren, nom, email, telephone }
+  // qui enregistre les données dans la ressource Flexio.
+  // payload = { siren, interlocuteur, email, telephone } : le relais relit lui-même
+  // la fiche de l'entreprise par son SIREN (nom, SIRET, adresse, etc. non falsifiables).
   var RELAY_URL = '/api/contact';
 
   function envoyer(payload) {
@@ -471,14 +497,15 @@
   $('dContact').addEventListener('submit', function (e) {
     e.preventDefault();
     if (!currentCompany) return;
+    var interlocuteur = $('dInterlocuteur').value.trim();
     var email = $('dEmail').value.trim();
     var tel = $('dTel').value.trim();
-    var err = validateContact(email, tel);
+    var err = validateContact(email, tel, interlocuteur);
     if (err) { showContactMsg(err, 'error'); return; }
 
     var btn = $('dSend');
     btn.disabled = true;
-    envoyer({ siren: currentCompany.siren, nom: currentCompany.nom_complet, email: email, telephone: tel })
+    envoyer({ siren: currentCompany.siren, interlocuteur: interlocuteur, email: email, telephone: tel })
       .then(function (res) {
         showContactMsg(res && res.done ? 'Enregistré dans Flexio.' : "Saisie valide. L'action d'envoi n'est pas encore branchée.", 'info');
       })
@@ -490,6 +517,11 @@
     currentCompany = row;
     $('dContact').reset();
     showContactMsg(null);
+    var siege = row.siege || {};
+    $('roNom').value = row.nom_complet || '';
+    $('roSiren').value = row.siren || '';
+    $('roSiret').value = siege.siret || '';
+    $('roAdresse').value = siege.adresse || '';
     $('dTitle').textContent = row.nom_complet || 'Entreprise';
     $('dSub').textContent = 'SIREN ' + row.siren;
     $('dBody').innerHTML = '';
